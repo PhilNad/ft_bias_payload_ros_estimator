@@ -1,0 +1,32 @@
+[workspace]
+name = "ft-bias-payload-ros-estimator"
+version = "0.1.0"
+description = "Development environment of the ft_bias_payload_estimator ROS 2 package"
+channels = ["https://prefix.dev/robostack-lyrical", "https://prefix.dev/conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+ros-lyrical-ros-base = "*"
+ros-lyrical-urdfdom-py = "*"
+ros-lyrical-launch-testing-ros = "*"
+ros-lyrical-ament-cmake = "*"
+ros-lyrical-ur-description = "*"
+ros-lyrical-xacro = "*"
+colcon-common-extensions = "*"
+colcon-core = ">=0.21"
+numpy = "*"
+pyyaml = "*"
+pytest = "*"
+
+[tasks.build]
+cmd = "colcon build --symlink-install"
+description = "Build the workspace into install/"
+
+[tasks.test]
+cmd = "colcon test --event-handlers console_direct+ && colcon test-result --verbose"
+depends-on = ["build"]
+description = "Run the package tests through colcon"
+
+[tasks.pytest]
+cmd = "python -m pytest src/ft_bias_payload_estimator/test"
+description = "Run the package tests directly with pytest (no build needed); add -m 'not slow' to skip the recorded-run tests"
