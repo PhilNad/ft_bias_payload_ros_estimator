@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ft_bias_payload_estimator import core
-from ft_bias_payload_estimator.urdf_chain import RobotModel, UrdfChainError, _rpy_matrix
+from ft_bias_payload_ros_estimator import core
+from ft_bias_payload_ros_estimator.urdf_chain import RobotModel, UrdfChainError, _rpy_matrix
 
 DATA = Path(__file__).resolve().parent / "data"
 GRAVITY = np.array([0.0, 0.0, -9.81])

@@ -1,7 +1,7 @@
 [workspace]
 name = "ft-bias-payload-ros-estimator"
 version = "0.1.0"
-description = "Development environment of the ft_bias_payload_estimator ROS 2 package"
+description = "Development environment of the ft_bias_payload_ros_estimator ROS 2 package"
 channels = ["https://prefix.dev/robostack-lyrical", "https://prefix.dev/conda-forge"]
 platforms = ["linux-64"]
 
@@ -28,5 +28,5 @@ depends-on = ["build"]
 description = "Run the package tests through colcon"
 
 [tasks.pytest]
-cmd = "python -m pytest src/ft_bias_payload_estimator/test"
+cmd = "python -m pytest src/ft_bias_payload_ros_estimator/test"
 description = "Run the package tests directly with pytest (no build needed); add -m 'not slow' to skip the recorded-run tests"

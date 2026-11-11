@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from ft_bias_payload_estimator import core
+from ft_bias_payload_ros_estimator import core
 
 PAPER_CODE = Path(os.environ.get(
     "FT_BIAS_PAPER_CODE", "/home/Philippe/2024-nadeau-ft-bias-techreport/rap/code"))

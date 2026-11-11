@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 import harness as H
-from ft_bias_payload_estimator import core
+from ft_bias_payload_ros_estimator import core
 
 X_TOL = 1e-9
 JOINT_TOL = 1e-12

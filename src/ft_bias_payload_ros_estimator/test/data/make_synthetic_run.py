@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent.parent), str(HERE.parent)]
 
 import harness as H  # noqa: E402
-from ft_bias_payload_estimator import core  # noqa: E402
+from ft_bias_payload_ros_estimator import core  # noqa: E402
 
 RATE = 250.0                                    # Hz, nominal joint and wrench rates
 DURATION = 3.0                                  # s

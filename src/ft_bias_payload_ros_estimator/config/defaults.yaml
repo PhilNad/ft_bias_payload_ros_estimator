@@ -1,0 +1,94 @@
+# Every parameter of the estimator with its default value. A user configuration file only needs
+# the values that differ (usually the topics and the gripper / object priors).
+#
+# Frames: the sensor frame is the frame of the wrench measurements; it must be a link of the
+# URDF. Unless stated otherwise, vectors are expressed in the sensor frame.
+/**:
+  ros__parameters:
+    base_frame: ""                       # URDF link the gravity is expressed in; "" = root link
+    sensor_frame: ""                     # URDF link of the sensor; "" = header.frame_id of the
+                                         # wrench messages
+    gravity: [0.0, 0.0, -9.81]           # gravity vector relative to base_frame
+
+    topics:
+      robot_description: /robot_description   # std_msgs/String (transient local)
+      joint_states: /joint_states              # sensor_msgs/JointState, position and velocity
+      wrench: /ft_sensor/wrench                # geometry_msgs/WrenchStamped
+      grasped: /gripper/grasped                # std_msgs/Bool; a rising edge = a new object
+      wrench_unbiased: ~/wrench_unbiased       # outputs
+      wrench_external: ~/wrench_external
+      gripper_inertia: ~/gripper_inertia
+      object_inertia: ~/object_inertia
+      gripper_params: ~/gripper_params
+      object_params: ~/object_params
+    inverted_wrench: false               # false if, at rest with a load, the measured force
+                                         # points along gravity (the wrench the load exerts on
+                                         # the sensor); true if it points against gravity
+
+    # At startup (and on ~/recalibrate) the robot must be still, with nothing grasped and no
+    # contact, while the node measures noise levels and initialises the bias.
+    calibration:
+      duration: 5.0                      # s; 0 = no calibration (then the joint and sensor
+                                         # noise values below must all be set)
+      max_joint_speed: 0.01              # rad/s; a faster joint restarts the calibration
+      min_position_variance: 1.0e-12     # rad^2; floor of the measured position variance
+                                         # (quantised encoders can read constant at rest)
+
+    joint_filter:
+      jerk_psd: 2.5e-5                   # Q_j, rad^2/s^5: how fast joint accelerations may
+                                         # change; one value, or one per joint
+      position_sd: []                    # rad, measured q; [] = from calibration; one value,
+                                         # or one per joint
+      velocity_sd: []                    # rad/s, measured dq; [] = from calibration
+
+    sensor:
+      noise_variance: []                 # s_i: Fx Fy Fz (N^2) Tx Ty Tz (N^2m^2); [] = from
+                                         # calibration
+      drift_rate_bound: [0.15, 0.006]    # r: largest expected bias drift rate, forces (N/min)
+                                         # and torques (N m/min); measured on an ATI Axia80
+      drift_tau: 600.0                   # τ, s: time over which the drift rate may change;
+                                         # Q_b = r^2 / τ, initial drift variance r^2
+      initial_bias_variance: [25.0, 1.0] # forces (N^2), torques (N^2m^2)
+
+    # v_ij: variances of the errors of the data matrix entries caused by the estimated joint
+    # kinematics (36 values, column-stacked over the non-zero entries of the 6x10 matrix).
+    # Characterised on a Franka FR3 with the joint filter's default tuning.
+    data_error_variance: [
+      0.005569276, 0.007248486, 0.009229564, 5.608261e-06, 0.5941487, 0.2273187,
+      0.009229564, 0.007248486, 0.594047, 6.33324e-06, 0.2005265, 0.009229564,
+      0.005569276, 0.2273743, 0.2004102, 2.931778e-06, 0.007248486, 0.005569276,
+      0.2004673, 1.25152e-06, 6.787897e-07, 0.2273187, 0.2005265, 2.948973e-06,
+      0.5941487, 4.952109e-06, 0.2004102, 9.944455e-07, 0.2273452, 6.787897e-07,
+      5.422537e-06, 0.594047, 0.2273743, 9.944455e-07, 1.25152e-06, 0.5940972]
+
+    # Gripper prior: its parameters are this prior plus an estimated correction. The defaults
+    # describe an unknown gripper (zero mean, wide sd). For a known gripper, give its values
+    # with small sd, e.g. {mass: 0.01, first_moment: 0.001, inertia: 0.005}.
+    gripper:
+      frame: ""                          # URDF link of com and inertia; "" = sensor frame.
+                                         # Must be rigidly attached to the sensor (fixed joints)
+      mass: 0.0                          # kg
+      com: [0.0, 0.0, 0.0]               # m
+      inertia: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # kg m^2, about the CoM: Ixx Ixy Ixz Iyy Iyz Izz
+      sd:                                # standard deviations of the estimated parameters
+        mass: 2.0                        # kg
+        first_moment: 0.2                # kg m (mass times CoM)
+        inertia: 0.05                    # kg m^2 (about the sensor origin)
+
+    # Object prior, applied at every grasp (rising edge of the grasped topic).
+    object:
+      frame: ""
+      mass: 0.0
+      com: [0.0, 0.0, 0.0]
+      inertia: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      sd:
+        mass: 2.0
+        first_moment: 0.2
+        inertia: 0.05
+
+    # The filter only corrects while the sensor moves: linear speed (m/s) or angular speed
+    # (rad/s) above these thresholds, continuously for min_time (s).
+    motion_gate:
+      linear: 0.005
+      angular: 0.02
+      min_time: 0.3
