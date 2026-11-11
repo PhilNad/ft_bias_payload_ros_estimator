@@ -10,6 +10,7 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
         ("share/" + package_name + "/config", ["config/defaults.yaml"]),
+        ("share/" + package_name + "/launch", ["launch/estimator.launch.py"]),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -18,5 +19,7 @@ setup(
     description="Force-torque sensor bias and payload estimation",
     license="MIT",
     extras_require={"test": ["pytest"]},
-    entry_points={"console_scripts": []},
+    entry_points={"console_scripts": [
+        "estimator_node = ft_bias_payload_ros_estimator.estimator_node:main",
+    ]},
 )

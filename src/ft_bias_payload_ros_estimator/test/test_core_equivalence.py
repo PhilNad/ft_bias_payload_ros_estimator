@@ -122,3 +122,65 @@ def test_payload_covariance_matches_eq14():
     np.testing.assert_allclose(kf.theta_payload_cov(1), J @ kf.P @ J.T, rtol=1e-12)
     np.testing.assert_array_equal(kf.theta_payload_cov(0), kf.P[0:10, 0:10])
     np.testing.assert_allclose(kf.theta_payload(1), kf.x[0:10] + kf.x[10:20])
+
+
+def test_estimator_without_calibration_matches_stored_reference():
+    """The node's estimator (calibration.duration 0, noise values configured as in the reference)
+    on the same fixture: wrench sign, stamp handling and phases add nothing to the core."""
+    from ft_bias_payload_ros_estimator.config import Config, resolve_priors
+    from ft_bias_payload_ros_estimator.estimator import Estimator
+    from ft_bias_payload_ros_estimator.urdf_chain import Chain, RobotModel
+    import synthetic as S
+
+    inputs, setup, ref = fixture()
+    assert setup["sign"] == -1 and not setup["x_init"].any() and not setup["theta0"].any()
+    config = Config.from_params({
+        "calibration.duration": 0.0,
+        "gravity": setup["gravity"].tolist(),
+        "joint_filter.jerk_psd": setup["jerk_psd"].tolist(),
+        "joint_filter.position_sd": setup["meas_sd"][:, 0].tolist(),
+        "joint_filter.velocity_sd": setup["meas_sd"][:, 1].tolist(),
+        "sensor.noise_variance": setup["covSigmaw"].tolist(),
+    })
+    n = setup["screws"].shape[0]
+    chain = Chain("base", "axia", tuple(f"j{i}" for i in range(n)), setup["screws"], setup["M"])
+    model = RobotModel(S.fr3_axia_urdf())
+    estimator = Estimator(config, chain, resolve_priors(config, model, "axia"),
+                          type("Log", (), {"info": print, "warning": print})())
+
+    joints, wrenches, holding = inputs["joints"], inputs["wrench_axia"], inputs["holding"]
+    items = [(t, 0, row) for t, row in zip(joints[:, 0], joints)]
+    items += [(t, 1, held) for t, held in holding]
+    items += [(t, 2, row) for t, row in zip(wrenches[:, 0], wrenches)]
+    items.sort(key=lambda item: (item[0], item[1]))
+    x, sd, t_out, moving, gamma = [], [], [], [], []
+    for t, kind, row in items:
+        if kind == 0:
+            estimator.joint_state(t, row[1:1 + n], row[1 + n:1 + 2 * n])
+        elif kind == 1:
+            estimator.grasp(row)
+        else:
+            out = estimator.wrench(t, row[1:7])
+            if out is not None and t <= joints[-1, 0]:
+                t_out.append(t)
+                x.append(estimator.kf.x.copy())
+                sd.append(estimator.kf.sd)
+                moving.append(out.moving)
+                gamma.append(out.held)
+    assert np.array_equal(t_out, ref["t"])
+    assert np.array_equal(gamma, ref["gamma"]) and np.array_equal(moving, ref["moving"])
+    assert H.per_entry_error(np.array(x), ref["x"], ref["sd"]) <= X_TOL
+    assert H.per_entry_error(np.array(sd), ref["sd"], ref["sd"]) <= X_TOL
+
+
+def test_single_sample_kinematics_matches_batched():
+    import synthetic as S
+    chain = S.fr3_axia_chain()
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        q, dq, ddq = rng.uniform(-3, 3, 7), rng.uniform(-2, 2, 7), rng.uniform(-10, 10, 7)
+        batched = core.sensor_kinematics(chain.screws, chain.M, q[None], dq[None], ddq[None],
+                                         S.GRAVITY)
+        single = core.sensor_kinematics_single(chain.screws, chain.M, q, dq, ddq, S.GRAVITY)
+        for a, b in zip(single, batched):
+            np.testing.assert_allclose(a, b[0], rtol=1e-12, atol=1e-12)

@@ -273,12 +273,11 @@ class Config:
         return _per_joint("joint_filter.jerk_psd", self.jerk_psd, n)
 
     def joint_sd(self, n):
-        """(n, 2) standard deviations of the measured q and dq, or None while either comes from
-        calibration."""
-        if self.position_sd is None or self.velocity_sd is None:
-            return None
-        return np.column_stack([_per_joint("joint_filter.position_sd", self.position_sd, n),
-                                _per_joint("joint_filter.velocity_sd", self.velocity_sd, n)])
+        """Standard deviations of the measured q and of the measured dq, each (n,), or None for
+        a value that comes from calibration."""
+        return tuple(None if values is None else _per_joint(name, values, n)
+                     for name, values in (("joint_filter.position_sd", self.position_sd),
+                                          ("joint_filter.velocity_sd", self.velocity_sd)))
 
     def drift(self):
         """(Q_b, initial drift variance), each (6,)."""

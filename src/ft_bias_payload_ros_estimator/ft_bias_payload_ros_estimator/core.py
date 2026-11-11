@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 # Order of h in theta = [m, mc_x, mc_y, mc_z, Ixx, Ixy, Ixz, Iyy, Iyz, Izz].
@@ -119,6 +121,60 @@ def sensor_kinematics(screws, M, q, dq, ddq, gravity):
     accel = dv_body + np.cross(omega, v_body)
     g = np.einsum("nij,j->ni", Rt, gravity)
     return R, p, g, v_body, accel, omega, alpha
+
+
+def sensor_kinematics_single(screws, M, q, dq, ddq, gravity):
+    """`sensor_kinematics` for one joint state q, dq, ddq (n,), with the same equations in plain
+    floats (faster than numpy for a single sample). Returns the same values without the batch
+    axis."""
+    def mv(A, x):                   # A x
+        return [A[0][0] * x[0] + A[0][1] * x[1] + A[0][2] * x[2],
+                A[1][0] * x[0] + A[1][1] * x[1] + A[1][2] * x[2],
+                A[2][0] * x[0] + A[2][1] * x[1] + A[2][2] * x[2]]
+
+    def mm(A, B):                   # A B
+        return list(zip(*[mv(A, column) for column in zip(*B)]))
+
+    def cross(a, b):                # a x b
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+    def add(*vectors):
+        return [sum(components) for components in zip(*vectors)]
+
+    def scale(a, k):
+        return [a[0] * k, a[1] * k, a[2] * k]
+
+    # Base frame: pose (R, p) after joint i, spatial twist V and its derivative dV.
+    R = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    p = V_w = V_v = dV_w = dV_v = [0.0, 0.0, 0.0]
+    joints = zip(screws.tolist(), *(np.asarray(x, dtype=float).tolist() for x in (q, dq, ddq)))
+    for (wx, wy, wz, *v_i), th, dq_i, ddq_i in joints:
+        # Column i of the space Jacobian, and its twist J_i dq_i.
+        jw = mv(R, [wx, wy, wz])
+        jv = add(cross(p, jw), mv(R, v_i))
+        s_w, s_v = scale(jw, dq_i), scale(jv, dq_i)
+        # dV += ad(V) (J_i dq_i) + J_i ddq_i, then V += J_i dq_i.
+        dV_w = add(dV_w, cross(V_w, s_w), scale(jw, ddq_i))
+        dV_v = add(dV_v, cross(V_v, s_w), cross(V_w, s_v), scale(jv, ddq_i))
+        V_w, V_v = add(V_w, s_w), add(V_v, s_v)
+        # Pose times exp([S_i] q_i), with W = [omega_i].
+        W = [[0.0, -wz, wy], [wz, 0.0, -wx], [-wy, wx, 0.0]]
+        WW = mm(W, W)
+        s, c = math.sin(th), math.cos(th)
+        p = add(p, mv(R, add(scale(v_i, th), scale(mv(W, v_i), 1 - c),
+                             scale(mv(WW, v_i), th - s))))
+        R = mm(R, [[(r == k) + s * W[r][k] + (1 - c) * WW[r][k] for k in range(3)]
+                   for r in range(3)])
+    p = add(p, mv(R, M[:3, 3].tolist()))
+    R = mm(R, M[:3, :3].tolist())
+    # To the sensor frame.
+    Rt = list(zip(*R))
+    omega = mv(Rt, V_w)
+    v_body = mv(Rt, add(V_v, cross(V_w, p)))
+    alpha = mv(Rt, dV_w)
+    accel = add(mv(Rt, add(dV_v, cross(dV_w, p))), cross(omega, v_body))
+    g = mv(Rt, np.asarray(gravity, dtype=float).tolist())
+    return tuple(np.array(x) for x in (R, p, g, v_body, accel, omega, alpha))
 
 
 def data_matrices(g, a, w, al):

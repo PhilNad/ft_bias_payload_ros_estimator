@@ -10,12 +10,21 @@
   <maintainer email="philippe.nadeau@etsmtl.ca">Philippe Nadeau</maintainer>
   <license>MIT</license>
 
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
   <exec_depend>urdfdom_py</exec_depend>
 
   <test_depend>ament_index_python</test_depend>
+  <test_depend>launch_testing</test_depend>
   <test_depend>python3-pytest</test_depend>
-  <test_depend>python3-yaml</test_depend>
   <test_depend>ur_description</test_depend>
   <test_depend>xacro</test_depend>
 

@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 import harness as H
+import synthetic as S
 from ft_bias_payload_ros_estimator import core
 from ft_bias_payload_ros_estimator.config import (
     DEFAULTS, FLAT_DEFAULTS, Config, ConfigError, initial_covariance, load_param_file,
@@ -17,20 +18,10 @@ PACKAGE = Path(__file__).resolve().parents[1]
 DATA = PACKAGE / "test" / "data"
 DEFAULTS_YAML = PACKAGE / "config" / "defaults.yaml"
 
-# The Axia80 mounted on the FR3 flange: 46.4 mm along the flange z axis, rotated by pi/2 about it.
-AXIA_JOINT = """
-  <link name="axia"/>
-  <joint name="fr3_flange_to_axia" type="fixed">
-    <parent link="fr3_link8"/><child link="axia"/>
-    <origin xyz="0 0 0.0464" rpy="0 0 1.5707963267948966"/>
-  </joint>
-</robot>"""
-
-
 @pytest.fixture(scope="module")
 def fr3_axia():
-    xml = (DATA / "fr3.urdf").read_text()
-    return RobotModel(xml.replace("</robot>", AXIA_JOINT))
+    """The FR3 with an Axia80 link on its flange (46.4 mm along z, rotated by pi/2 about z)."""
+    return RobotModel(S.fr3_axia_urdf())
 
 
 def write_params(tmp_path, params):
@@ -50,7 +41,7 @@ def test_empty_user_file_resolves_to_the_defaults(tmp_path):
     path.write_text("/**:\n  ros__parameters: {}\n")
     config = Config.from_params(load_param_file(path))
     assert config.describe() == Config.from_params({}).describe()
-    assert config.noise_variance is None and config.joint_sd(7) is None
+    assert config.noise_variance is None and config.joint_sd(7) == (None, None)
     assert config.calibration_duration == 5.0
     np.testing.assert_array_equal(config.jerk_psd_per_joint(7), np.full(7, 2.5e-5))
 
@@ -189,7 +180,10 @@ def test_per_joint_values():
     config = Config.from_params({"joint_filter.position_sd": 1e-5,
                                  "joint_filter.velocity_sd": [1e-3] * 7,
                                  "joint_filter.jerk_psd": [1e-5, 2e-5, 3e-5]})
-    np.testing.assert_array_equal(config.joint_sd(7), np.column_stack([[1e-5] * 7, [1e-3] * 7]))
+    position_sd, velocity_sd = config.joint_sd(7)
+    np.testing.assert_array_equal(position_sd, [1e-5] * 7)
+    np.testing.assert_array_equal(velocity_sd, [1e-3] * 7)
+    assert Config.from_params({"joint_filter.velocity_sd": 1e-3}).joint_sd(2)[0] is None
     np.testing.assert_array_equal(config.jerk_psd_per_joint(3), [1e-5, 2e-5, 3e-5])
     with pytest.raises(ConfigError, match="jerk_psd: expected one value or 7 \\(one per joint\\)"):
         config.jerk_psd_per_joint(7)
@@ -207,7 +201,7 @@ def test_no_calibration_requires_every_noise_value():
     config = Config.from_params({"calibration.duration": 0, "joint_filter.position_sd": 1e-5,
                                  "joint_filter.velocity_sd": 1e-3,
                                  "sensor.noise_variance": [0.09] * 3 + [9e-4] * 3})
-    assert config.joint_sd(2).shape == (2, 2)
+    assert [sd.shape for sd in config.joint_sd(2)] == [(2,), (2,)]
 
 
 def test_section_without_ros_parameters_is_rejected(tmp_path):
