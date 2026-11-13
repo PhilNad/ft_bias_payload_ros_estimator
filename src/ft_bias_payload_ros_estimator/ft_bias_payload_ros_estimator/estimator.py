@@ -1,12 +1,7 @@
-"""The estimator's phases, independent of ROS: calibration, then the joint and bias filters.
+"""
+`Estimator` is fed time-stamped samples in arrival order (`joint_state`, `wrench`, `grasp`) and returns the outputs of each wrench sample once running.
 
-`Estimator` is fed time-stamped samples in arrival order (`joint_state`, `wrench`, `grasp`) and
-returns the outputs of each wrench sample once running. Stamps are in seconds and come from the
-message headers, so replayed data behaves as live data.
-
-Calibration (unless `calibration.duration` is 0): the robot is assumed still, with nothing held
-and no contact. Samples are gathered for `calibration.duration` seconds of wrench stamps; the
-window restarts if a joint moves faster than `calibration.max_joint_speed`. At the end, the noise levels that are not configured are measured, and the bias filter is initialised with one update on the mean wrench, which splits it between the bias and the gripper parameters according to their priors.
+Calibration phase (optional): the robot is assumed still, with nothing held and no contact. Samples are gathered for `calibration.duration` seconds of wrench stamps; the window restarts if a joint moves faster than `calibration.max_joint_speed`. At the end, the bias filter is initialised with one update on the mean wrench, which splits it between the bias and the gripper parameters according to their priors. With `calibration.estimate_noise`, the joint and wrench noise levels are also measured on the window and replace the configured ones.
 """
 
 from dataclasses import dataclass
@@ -48,7 +43,6 @@ class Estimator:
         self.config, self.chain, self.priors, self._log = config, chain, priors, logger
         self.n = len(chain.joint_names)
         self.jerk_psd = config.jerk_psd_per_joint(self.n)
-        config.joint_sd(self.n)     # checks the number of values
         self.Qb, _ = config.drift()
         self.V = config.data_error_matrix()
         self.P0 = initial_covariance(config, priors)
@@ -65,7 +59,6 @@ class Estimator:
         self.held = False
         self._last_tj = self._last_tw = None
         self._dropped = {"joint": 0, "wrench": 0}
-        # Configured noise values, or None until measured by the calibration.
         self.position_sd, self.velocity_sd = self.config.joint_sd(self.n)
         self.noise_variance = self.config.noise_variance
         if self.config.calibration_duration > 0:
@@ -166,17 +159,15 @@ class Estimator:
         q, dq = np.array(self._window_q), np.array(self._window_dq)
         W = np.array(self._window_w)
         N = len(W)
-        measured = []
-        if self.position_sd is None:
+        measured = ""
+        if self.config.estimate_noise:
             variance = np.maximum(q.var(axis=0, ddof=1), self.config.min_position_variance)
             self.position_sd = np.sqrt(variance)
-            measured.append(f"joint position sd {_short(self.position_sd)} rad")
-        if self.velocity_sd is None:
             self.velocity_sd = dq.std(axis=0, ddof=1)
-            measured.append(f"joint velocity sd {_short(self.velocity_sd)} rad/s")
-        if self.noise_variance is None:
             self.noise_variance = W.var(axis=0, ddof=1)
-            measured.append(f"sensor noise variance {_short(self.noise_variance)}")
+            measured = (f"; measured joint position sd {_short(self.position_sd)} rad, joint "
+                        f"velocity sd {_short(self.velocity_sd)} rad/s, sensor noise variance "
+                        f"{_short(self.noise_variance)}")
 
         sd = np.column_stack([self.position_sd, self.velocity_sd])
         self.jkf = core.JointKF(q[-1], dq[-1], self.jerk_psd, sd)
@@ -196,7 +187,7 @@ class Estimator:
         self._log.info(
             f"RUNNING after calibrating on {N} wrench and {len(q)} joint samples over "
             f"{t - self._window_start:.2f} s"
-            + ("; measured " + ", ".join(measured) if measured else "")
+            + measured
             + f"; initial bias {_short(self.sign * self.kf.bias)} (input convention)")
         if self.gamma:
             self._log.warning("an object is held at the end of calibration: its weight was "

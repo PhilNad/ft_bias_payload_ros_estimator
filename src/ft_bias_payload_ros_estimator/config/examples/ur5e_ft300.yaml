@@ -1,0 +1,22 @@
+# Universal Robots UR5e with a Robotiq FT 300-S on its tool flange; the gripper is unknown.
+#
+# Add the sensor link to the UR description with a fixed joint (README, "The sensor link"), e.g.
+# `ft300`, 37 mm along the z axis of `tool0` (check against your adapter plate):
+#
+#   <link name="ft300"/>
+#   <joint name="tool0_to_ft300" type="fixed">
+#     <parent link="tool0"/><child link="ft300"/>
+#     <origin xyz="0 0 0.037" rpy="0 0 0"/>
+#   </joint>
+/**:
+  ros__parameters:
+    sensor_frame: ft300
+    topics:
+      wrench: /ft300/wrench                # adapt to your driver
+      grasped: /gripper/grasped
+    inverted_wrench: false                 # check: at rest, the force should point along gravity
+
+    sensor:
+      drift_rate_bound: [0.4, 0.02]        # N/min, N m/min: measured on an FT 300-S at rest
+      noise_variance: [0.1163, 0.257, 1.063, 5.38e-4, 8.07e-4, 1.318e-3]
+                                           # N^2, N^2m^2: an FT 300-S on a Franka FR3

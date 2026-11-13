@@ -66,7 +66,8 @@ def test_measured_noise_within_sampling_error(model):
     # Without drift, which would add to the variance over such a long window.
     run = S.simulate(np.random.default_rng(1), rest=20.0, motion=0.0, rate=RATE,
                      bias_rate=np.zeros(6))
-    estimator, log = make(model, **{"calibration.duration": 19.0})
+    estimator, log = make(model, **{"calibration.duration": 19.0,
+                                    "calibration.estimate_noise": True})
     feed(estimator, run)
     assert estimator.phase == RUNNING
     N = int(19.0 * RATE) + 1
@@ -78,15 +79,15 @@ def test_measured_noise_within_sampling_error(model):
     assert not log.warnings
 
 
-def test_configured_noise_is_not_measured(model):
+def test_noise_is_not_measured_by_default(model):
     run = S.simulate(np.random.default_rng(2), rest=3.0, motion=0.0, rate=RATE)
-    estimator, _ = make(model, **{"joint_filter.position_sd": 1e-4,
-                                  "sensor.noise_variance": [0.09] * 3 + [9e-4] * 3})
+    estimator, log = make(model, **{"joint_filter.position_sd": 1e-4})
     feed(estimator, run)
+    assert estimator.phase == RUNNING
     np.testing.assert_array_equal(estimator.position_sd, np.full(7, 1e-4))
-    np.testing.assert_array_equal(estimator.noise_variance, [0.09] * 3 + [9e-4] * 3)
-    np.testing.assert_allclose(estimator.velocity_sd, S.JOINT_SD[1], rtol=0.2)    # measured
+    np.testing.assert_array_equal(estimator.velocity_sd, np.full(7, 2.5e-3))
     np.testing.assert_array_equal(estimator.kf.s, [0.09] * 3 + [9e-4] * 3)
+    assert not any("measured" in line for line in log.info_lines)
 
 
 def calibrated(model, seed, **params):
@@ -189,12 +190,14 @@ def test_outputs_and_object_only_when_expected(model):
 
 def test_recalibrate_starts_over(model):
     run = S.simulate(np.random.default_rng(8), rest=3.0, motion=3.0, rate=RATE)
-    estimator, log = make(model)
+    estimator, log = make(model, **{"calibration.estimate_noise": True})
     feed(estimator, run)
     assert estimator.phase == RUNNING
+    assert not np.allclose(estimator.noise_variance, [0.09] * 3 + [9e-4] * 3)
     estimator.reset()
     assert estimator.phase == CALIBRATING and estimator.kf is None and estimator.jkf is None
-    assert estimator.noise_variance is None and estimator.position_sd is None
+    np.testing.assert_array_equal(estimator.noise_variance, [0.09] * 3 + [9e-4] * 3)
+    np.testing.assert_array_equal(estimator.position_sd, np.full(7, 2.5e-5))
     assert log.info_lines[-1].startswith("CALIBRATING for 2 s")
 
 

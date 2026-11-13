@@ -26,10 +26,11 @@
                                          # the sensor); true if it points against gravity
 
     # At startup (and on ~/recalibrate) the robot must be still, with nothing grasped and no
-    # contact, while the node measures noise levels and initialises the bias.
+    # contact, while the node initialises the bias.
     calibration:
-      duration: 5.0                      # s; 0 = no calibration (then the joint and sensor
-                                         # noise values below must all be set)
+      duration: 5.0                      # s; 0 = no calibration
+      estimate_noise: false              # true: measure the joint and sensor noise during the
+                                         # calibration, instead of the values below
       max_joint_speed: 0.01              # rad/s; a faster joint restarts the calibration
       min_position_variance: 1.0e-12     # rad^2; floor of the measured position variance
                                          # (quantised encoders can read constant at rest)
@@ -37,13 +38,15 @@
     joint_filter:
       jerk_psd: 2.5e-5                   # Q_j, rad^2/s^5: how fast joint accelerations may
                                          # change; one value, or one per joint
-      position_sd: []                    # rad, measured q; [] = from calibration; one value,
-                                         # or one per joint
-      velocity_sd: []                    # rad/s, measured dq; [] = from calibration
+      position_sd: 2.5e-5                # rad, noise of the measured q; one value, or one
+                                         # per joint
+      velocity_sd: 2.5e-3                # rad/s, noise of the measured dq
 
     sensor:
-      noise_variance: []                 # s_i: Fx Fy Fz (N^2) Tx Ty Tz (N^2m^2); [] = from
-                                         # calibration
+      noise_variance: [0.09, 0.09, 0.09, 9.0e-4, 9.0e-4, 9.0e-4]
+                                         # s_i: Fx Fy Fz (N^2) Tx Ty Tz (N^2m^2); wrench error
+                                         # not explained by the payload model while moving
+                                         # (ATI Axia80 on a Franka FR3)
       drift_rate_bound: [0.15, 0.006]    # r: largest expected bias drift rate, forces (N/min)
                                          # and torques (N m/min); measured on an ATI Axia80
       drift_tau: 600.0                   # τ, s: time over which the drift rate may change;

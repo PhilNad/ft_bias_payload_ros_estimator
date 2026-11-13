@@ -1,0 +1,25 @@
+# Build and test on a stock ROS 2 install: the official image, dependencies from rosdep only.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: ros:lyrical
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+      - name: Build and test
+        shell: bash
+        run: |
+          source /opt/ros/lyrical/setup.bash
+          colcon build
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose

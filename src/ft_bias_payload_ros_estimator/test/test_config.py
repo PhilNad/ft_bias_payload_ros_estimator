@@ -17,6 +17,7 @@ from ft_bias_payload_ros_estimator.urdf_chain import RobotModel
 PACKAGE = Path(__file__).resolve().parents[1]
 DATA = PACKAGE / "test" / "data"
 DEFAULTS_YAML = PACKAGE / "config" / "defaults.yaml"
+EXAMPLES = PACKAGE / "config" / "examples"
 
 @pytest.fixture(scope="module")
 def fr3_axia():
@@ -41,8 +42,11 @@ def test_empty_user_file_resolves_to_the_defaults(tmp_path):
     path.write_text("/**:\n  ros__parameters: {}\n")
     config = Config.from_params(load_param_file(path))
     assert config.describe() == Config.from_params({}).describe()
-    assert config.noise_variance is None and config.joint_sd(7) == (None, None)
-    assert config.calibration_duration == 5.0
+    np.testing.assert_array_equal(config.noise_variance, [0.09] * 3 + [9e-4] * 3)
+    position_sd, velocity_sd = config.joint_sd(7)
+    np.testing.assert_array_equal(position_sd, np.full(7, 2.5e-5))
+    np.testing.assert_array_equal(velocity_sd, np.full(7, 2.5e-3))
+    assert config.calibration_duration == 5.0 and not config.estimate_noise
     np.testing.assert_array_equal(config.jerk_psd_per_joint(7), np.full(7, 2.5e-5))
 
 
@@ -168,6 +172,9 @@ def test_prior_frame_beyond_a_movable_joint_is_rejected(fr3_axia):
     ({"joint_filter.jerk_psd": "fast"}, "joint_filter.jerk_psd: expected a list of numbers"),
     ({"calibration.duration": True}, "calibration.duration: expected a number, got True"),
     ({"inverted_wrench": 1}, "inverted_wrench: expected true or false, got 1"),
+    ({"calibration.estimate_noise": "yes"},
+     "calibration.estimate_noise: expected true or false, got 'yes'"),
+    ({"sensor.noise_variance": []}, "sensor.noise_variance: expected 6 values, got 0"),
     ({"topics.wrench": ""}, "topics.wrench: expected a non-empty string"),
     ({"sensor.drift_tau": 0.0}, "sensor.drift_tau: must be > 0.0"),
 ])
@@ -183,7 +190,6 @@ def test_per_joint_values():
     position_sd, velocity_sd = config.joint_sd(7)
     np.testing.assert_array_equal(position_sd, [1e-5] * 7)
     np.testing.assert_array_equal(velocity_sd, [1e-3] * 7)
-    assert Config.from_params({"joint_filter.velocity_sd": 1e-3}).joint_sd(2)[0] is None
     np.testing.assert_array_equal(config.jerk_psd_per_joint(3), [1e-5, 2e-5, 3e-5])
     with pytest.raises(ConfigError, match="jerk_psd: expected one value or 7 \\(one per joint\\)"):
         config.jerk_psd_per_joint(7)
@@ -191,17 +197,10 @@ def test_per_joint_values():
         config.joint_sd(6)
 
 
-def test_no_calibration_requires_every_noise_value():
-    with pytest.raises(ConfigError, match="must be set: joint_filter.position_sd, "
-                                          "joint_filter.velocity_sd, sensor.noise_variance"):
-        Config.from_params({"calibration.duration": 0.0})
-    with pytest.raises(ConfigError, match="must be set: sensor.noise_variance$"):
-        Config.from_params({"calibration.duration": 0, "joint_filter.position_sd": 1e-5,
-                            "joint_filter.velocity_sd": 1e-3})
-    config = Config.from_params({"calibration.duration": 0, "joint_filter.position_sd": 1e-5,
-                                 "joint_filter.velocity_sd": 1e-3,
-                                 "sensor.noise_variance": [0.09] * 3 + [9e-4] * 3})
-    assert [sd.shape for sd in config.joint_sd(2)] == [(2,), (2,)]
+def test_estimating_the_noise_requires_a_calibration():
+    with pytest.raises(ConfigError, match="estimate_noise needs a calibration"):
+        Config.from_params({"calibration.duration": 0.0, "calibration.estimate_noise": True})
+    assert Config.from_params({"calibration.duration": 0.0}).calibration_duration == 0.0
 
 
 def test_section_without_ros_parameters_is_rejected(tmp_path):
@@ -213,6 +212,39 @@ def test_section_without_ros_parameters_is_rejected(tmp_path):
 
 def test_describe_lists_every_parameter():
     text = Config.from_params({}).describe()
-    assert "noise_variance: from calibration" in text
+    assert "estimate_noise: False" in text and "velocity_sd: [0.0025]" in text
     assert "gripper.sd_mass: 2.0" in text
     assert len(text.splitlines()) >= len(DEFAULTS)
+
+
+# Example configurations -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("name", ["fr3_axia.yaml", "ur5e_ft300.yaml"])
+def test_example_is_valid(name):
+    Config.from_params(load_param_file(EXAMPLES / name))
+
+
+def test_fr3_axia_example_resolves(fr3_axia):
+    config = Config.from_params(load_param_file(EXAMPLES / "fr3_axia.yaml"))
+    priors = resolve_priors(config, fr3_axia, config.sensor_frame)
+    np.testing.assert_allclose(priors.theta0, core.point_mass(1.3, [0.0, 0.0, 0.0972 - 0.0464]),
+                               atol=1e-15)
+
+
+def test_ur5e_ft300_example_resolves():
+    """The sensor link of the example's comment, added to the UR5e description."""
+    xacro = pytest.importorskip("xacro")
+    ament_index = pytest.importorskip("ament_index_python.packages")
+    try:
+        share = Path(ament_index.get_package_share_directory("ur_description"))
+    except ament_index.PackageNotFoundError:
+        pytest.skip("ur_description is not installed")
+    urdf = xacro.process_file(str(share / "urdf" / "ur.urdf.xacro"),
+                              mappings={"ur_type": "ur5e", "name": "ur"}).toxml()
+    text = (EXAMPLES / "ur5e_ft300.yaml").read_text()
+    snippet = "\n".join(line[4:] for line in text.splitlines() if line.startswith("#   "))
+    model = RobotModel(urdf.replace("</robot>", snippet + "</robot>"))
+    config = Config.from_params(load_param_file(EXAMPLES / "ur5e_ft300.yaml"))
+    chain = model.chain(config.sensor_frame)
+    assert len(chain.joint_names) == 6
+    np.testing.assert_allclose(model.fixed_transform("tool0", "ft300")[:3, 3], [0, 0, 0.037])

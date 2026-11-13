@@ -55,16 +55,17 @@ DEFAULTS = {
     "inverted_wrench": False,
     "calibration": {
         "duration": 5.0,
+        "estimate_noise": False,
         "max_joint_speed": 0.01,
         "min_position_variance": 1.0e-12,
     },
     "joint_filter": {
         "jerk_psd": 2.5e-5,
-        "position_sd": [],
-        "velocity_sd": [],
+        "position_sd": 2.5e-5,
+        "velocity_sd": 2.5e-3,
     },
     "sensor": {
-        "noise_variance": [],
+        "noise_variance": [0.09, 0.09, 0.09, 9.0e-4, 9.0e-4, 9.0e-4],
         "drift_rate_bound": [0.15, 0.006],
         "drift_tau": 600.0,
         "initial_bias_variance": [25.0, 1.0],
@@ -118,15 +119,12 @@ def _number(name, value, low=None, low_inclusive=True):
     return float(value)
 
 
-def _vector(name, value, size=None, low=None, low_inclusive=True, allow_empty=False,
-            allow_scalar=False):
-    """A float array; None for an allowed empty list."""
+def _vector(name, value, size=None, low=None, low_inclusive=True, allow_scalar=False):
+    """A float array."""
     if allow_scalar and isinstance(value, Real) and not isinstance(value, bool):
         value = [value]
     if not isinstance(value, (list, tuple, np.ndarray)):
         raise ConfigError(f"{name}: expected a list of numbers, got {value!r}")
-    if len(value) == 0 and allow_empty:
-        return None
     if size is not None and len(value) != size:
         raise ConfigError(f"{name}: expected {size} values, got {len(value)}")
     return np.array([_number(f"{name}[{i}]", v, low, low_inclusive) for i, v in enumerate(value)])
@@ -178,12 +176,13 @@ class Config:
     topics: dict
     inverted_wrench: bool
     calibration_duration: float
+    estimate_noise: bool
     max_joint_speed: float
     min_position_variance: float
     jerk_psd: np.ndarray              # (1,) or (n,)
-    position_sd: object               # None (from calibration), (1,) or (n,)
-    velocity_sd: object
-    noise_variance: object            # None (from calibration) or (6,)
+    position_sd: np.ndarray           # (1,) or (n,)
+    velocity_sd: np.ndarray
+    noise_variance: np.ndarray        # (6,)
     drift_rate_bound: np.ndarray      # (2,) N/min, N m/min
     drift_tau: float
     initial_bias_variance: np.ndarray  # (2,) forces, torques
@@ -214,9 +213,9 @@ class Config:
 
         topics = {key[len("topics."):]: _string(key, value, allow_empty=False)
                   for key, value in p.items() if key.startswith("topics.")}
-        if not isinstance(p["inverted_wrench"], bool):
-            raise ConfigError(f"inverted_wrench: expected true or false, "
-                              f"got {p['inverted_wrench']!r}")
+        for name in ("inverted_wrench", "calibration.estimate_noise"):
+            if not isinstance(p[name], bool):
+                raise ConfigError(f"{name}: expected true or false, got {p[name]!r}")
 
         config = cls(
             base_frame=_string("base_frame", p["base_frame"]),
@@ -225,6 +224,7 @@ class Config:
             topics=topics,
             inverted_wrench=p["inverted_wrench"],
             calibration_duration=_number("calibration.duration", p["calibration.duration"], 0.0),
+            estimate_noise=p["calibration.estimate_noise"],
             max_joint_speed=_number("calibration.max_joint_speed",
                                     p["calibration.max_joint_speed"], 0.0, low_inclusive=False),
             min_position_variance=_number("calibration.min_position_variance",
@@ -232,13 +232,11 @@ class Config:
             jerk_psd=_vector("joint_filter.jerk_psd", p["joint_filter.jerk_psd"], low=0.0,
                              low_inclusive=False, allow_scalar=True),
             position_sd=_vector("joint_filter.position_sd", p["joint_filter.position_sd"],
-                                low=0.0, low_inclusive=False, allow_empty=True,
-                                allow_scalar=True),
+                                low=0.0, low_inclusive=False, allow_scalar=True),
             velocity_sd=_vector("joint_filter.velocity_sd", p["joint_filter.velocity_sd"],
-                                low=0.0, low_inclusive=False, allow_empty=True,
-                                allow_scalar=True),
+                                low=0.0, low_inclusive=False, allow_scalar=True),
             noise_variance=_vector("sensor.noise_variance", p["sensor.noise_variance"], 6,
-                                   low=0.0, low_inclusive=False, allow_empty=True),
+                                   low=0.0, low_inclusive=False),
             drift_rate_bound=_vector("sensor.drift_rate_bound", p["sensor.drift_rate_bound"], 2,
                                      low=0.0),
             drift_tau=_number("sensor.drift_tau", p["sensor.drift_tau"], 0.0,
@@ -256,15 +254,9 @@ class Config:
                 _number("motion_gate.min_time", p["motion_gate.min_time"], 0.0),
             ),
         )
-        if config.calibration_duration == 0:
-            missing = [name for name, value in (
-                ("joint_filter.position_sd", config.position_sd),
-                ("joint_filter.velocity_sd", config.velocity_sd),
-                ("sensor.noise_variance", config.noise_variance)) if value is None]
-            if missing:
-                raise ConfigError(
-                    "calibration.duration is 0 (no calibration), so these must be set: "
-                    + ", ".join(missing))
+        if config.estimate_noise and config.calibration_duration == 0:
+            raise ConfigError("calibration.estimate_noise needs a calibration "
+                              "(calibration.duration > 0)")
         return config
 
     # Robot-dependent resolution --------------------------------------------------------------
@@ -273,10 +265,8 @@ class Config:
         return _per_joint("joint_filter.jerk_psd", self.jerk_psd, n)
 
     def joint_sd(self, n):
-        """Standard deviations of the measured q and of the measured dq, each (n,), or None for
-        a value that comes from calibration."""
-        return tuple(None if values is None else _per_joint(name, values, n)
-                     for name, values in (("joint_filter.position_sd", self.position_sd),
+        """Standard deviations of the measured q and of the measured dq, each (n,)."""
+        return tuple(_per_joint(name, values, n) for name, values in (("joint_filter.position_sd", self.position_sd),
                                           ("joint_filter.velocity_sd", self.velocity_sd)))
 
     def drift(self):
@@ -315,8 +305,6 @@ def _per_joint(name, values, n):
 
 
 def _format(value):
-    if value is None:
-        return "from calibration"
     if isinstance(value, np.ndarray):
         return np.array2string(value, separator=", ", max_line_width=200)
     return str(value)

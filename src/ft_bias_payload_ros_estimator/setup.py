@@ -10,6 +10,8 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
         ("share/" + package_name + "/config", ["config/defaults.yaml"]),
+        ("share/" + package_name + "/config/examples",
+         ["config/examples/fr3_axia.yaml", "config/examples/ur5e_ft300.yaml"]),
         ("share/" + package_name + "/launch", ["launch/estimator.launch.py"]),
     ],
     install_requires=["setuptools"],
