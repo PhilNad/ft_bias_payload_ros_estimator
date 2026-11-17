@@ -24,7 +24,9 @@ source install/setup.bash
    ([below](#the-sensor-link)).
 2. Write a configuration file with what differs from the defaults: usually the topics, the sensor
    link and the gripper. See `config/examples/` ([fr3_axia.yaml](src/ft_bias_payload_ros_estimator/config/examples/fr3_axia.yaml),
-   [ur5e_ft300.yaml](src/ft_bias_payload_ros_estimator/config/examples/ur5e_ft300.yaml)):
+   [ur5e_ft300.yaml](src/ft_bias_payload_ros_estimator/config/examples/ur5e_ft300.yaml),
+   [ur_eseries_wrist.yaml](src/ft_bias_payload_ros_estimator/config/examples/ur_eseries_wrist.yaml) for the
+   built-in sensor of a UR e-Series):
 
    ```yaml
    /**:

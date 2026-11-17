@@ -1,0 +1,22 @@
+# Universal Robots e-Series (UR3e, UR5e, ...) with its built-in wrist force-torque sensor, read through
+# ur_robot_driver; the gripper is unknown. Checked on a UR5e (PolyScope 5.9) with ur_robot_driver 6.1.
+#
+# - No sensor link to add: the driver publishes the wrench in `tool0_controller`, the pendant's TCP,
+#   which is `tool0` when the TCP offset on the pendant is zero. Keep it at zero, or give the link of
+#   that TCP as `sensor_frame`.
+# - Set the payload to 0 kg on the pendant. Otherwise the controller subtracts its own payload model
+#   from the wrench, and the estimator sees only what that model misses.
+# - The sensor does not need zeroing: its offset (tens of N) is part of the estimated bias.
+/**:
+  ros__parameters:
+    sensor_frame: tool0
+    topics:
+      wrench: /force_torque_sensor_broadcaster/wrench
+      grasped: /gripper/grasped            # std_msgs/Bool from your gripper logic
+    inverted_wrench: false
+
+    sensor:
+      # N^2, N^2m^2. At rest the noise is about 0.2 N and 0.005 N m (sd); these larger values also
+      # cover the controller's errors while the arm moves.
+      noise_variance: [4.0, 4.0, 4.0, 0.25, 0.25, 0.25]
+      drift_rate_bound: [0.15, 0.006]      # N/min, N m/min
