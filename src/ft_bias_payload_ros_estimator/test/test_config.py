@@ -219,7 +219,7 @@ def test_describe_lists_every_parameter():
 
 # Example configurations -----------------------------------------------------------------------
 
-@pytest.mark.parametrize("name", ["fr3_axia.yaml", "ur5e_ft300.yaml"])
+@pytest.mark.parametrize("name", ["fr3_axia.yaml", "ur5e_ft300.yaml", "ur_eseries_wrist.yaml"])
 def test_example_is_valid(name):
     Config.from_params(load_param_file(EXAMPLES / name))
 
@@ -248,3 +248,19 @@ def test_ur5e_ft300_example_resolves():
     chain = model.chain(config.sensor_frame)
     assert len(chain.joint_names) == 6
     np.testing.assert_allclose(model.fixed_transform("tool0", "ft300")[:3, 3], [0, 0, 0.037])
+
+
+def test_ur_eseries_wrist_example_resolves():
+    """The example's sensor frame is a link of the stock UR description: no link to add."""
+    xacro = pytest.importorskip("xacro")
+    ament_index = pytest.importorskip("ament_index_python.packages")
+    try:
+        share = Path(ament_index.get_package_share_directory("ur_description"))
+    except ament_index.PackageNotFoundError:
+        pytest.skip("ur_description is not installed")
+    urdf = xacro.process_file(str(share / "urdf" / "ur.urdf.xacro"),
+                              mappings={"ur_type": "ur5e", "name": "ur"}).toxml()
+    config = Config.from_params(load_param_file(EXAMPLES / "ur_eseries_wrist.yaml"))
+    chain = RobotModel(urdf).chain(config.sensor_frame)
+    assert len(chain.joint_names) == 6
+    assert not config.inverted_wrench
