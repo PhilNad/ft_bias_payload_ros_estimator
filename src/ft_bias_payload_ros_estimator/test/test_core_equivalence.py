@@ -5,7 +5,9 @@ for the 32 states and their standard deviations, and <= 1e-12 max(|ref|, sd) for
 filter's q, dq, ddq; the motion gate and grasp state identical.
 
 * the synthetic fixture (test/data/synthetic_run.npz) against estimate.py's outputs stored in
-  it: always runs, including in CI;
+  it: always runs, including in CI. The fixture was generated on another machine, and numpy
+  builds round differently (BLAS, LAPACK, SIMD), so the joint outputs get the 1e-9 tolerance
+  of the states there (a stock ROS image differed by 3e-11 on dq);
 * the fixture's stored outputs against a fresh run of estimate.py: checks the fixture is
   current (skipped without the paper code, FT_BIAS_PAPER_CODE);
 * a full recorded run against estimate.py (slow; skipped without the paper code or the run,
@@ -25,14 +27,14 @@ E = H.load_estimate()
 needs_paper = pytest.mark.skipif(E is None, reason=f"paper code not found: {H.PAPER_CODE}")
 
 
-def assert_equivalent(actual, ref, setup):
+def assert_equivalent(actual, ref, setup, joint_tol=JOINT_TOL):
     assert np.array_equal(actual["t"], ref["t"]), "different wrench samples kept"
     assert np.array_equal(actual["gamma"], ref["gamma"]), "grasp state differs"
     assert np.array_equal(actual["moving"], ref["moving"]), "motion gate differs"
     assert H.per_entry_error(actual["x"], ref["x"], ref["sd"]) <= X_TOL
     assert H.per_entry_error(actual["sd"], ref["sd"], ref["sd"]) <= X_TOL
     for key, scale in zip(("q", "dq", "ddq"), H.joint_scales(setup, actual["tj"])):
-        assert H.per_entry_error(actual[key], ref[key], scale) <= JOINT_TOL, key
+        assert H.per_entry_error(actual[key], ref[key], scale) <= joint_tol, key
 
 
 def fixture():
@@ -49,7 +51,7 @@ def test_synthetic_run_matches_stored_reference():
     assert len(ref["t"]) == len(inputs["wrench_axia"]) - 2
     assert ref["gamma"].any() and not ref["gamma"].all()
     assert np.count_nonzero(np.diff(ref["moving"].astype(int))) >= 3
-    assert_equivalent(actual, ref, setup)
+    assert_equivalent(actual, ref, setup, joint_tol=X_TOL)
 
 
 @needs_paper
