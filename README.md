@@ -174,9 +174,8 @@ pixi run test         # colcon test, then the results
 pixi run pytest       # the tests directly, without building; add -m "not slow" for the fast ones
 ```
 
-`test_core_equivalence.py` compares the filters with the offline reference implementation of
-the method on a stored synthetic run, and on a recorded run when `FT_BIAS_PAPER_CODE` and
-`FT_BIAS_RUN` point to the reference code and the run.
+`test_core_equivalence.py` replays a stored synthetic run through the filters and checks
+their outputs against the expected ones stored with it.
 
 ## License
 

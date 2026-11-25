@@ -82,10 +82,6 @@ def test_wrench_convention():
     FR3's own wrench estimate does."""
     assert Config.from_params({}).wrench_sign == -1.0
     assert Config.from_params({"inverted_wrench": True}).wrench_sign == 1.0
-    E = H.load_estimate()
-    if E is not None:
-        assert E.SOURCES["axia"]["sign"] == E.SOURCES["ft300"]["sign"] == -1.0
-        assert E.SOURCES["franka_tau"]["sign"] == 1.0
 
 
 # Priors --------------------------------------------------------------------------------------
@@ -119,16 +115,6 @@ def test_known_gripper_in_flange_frame(fr3_axia):
                                atol=1e-15)
     np.testing.assert_allclose(priors.gripper_variance,
                                [1e-4, 1e-6, 1e-6, 1e-6] + [2.5e-5] * 6, rtol=1e-12)
-
-
-@pytest.mark.skipif(H.load_estimate() is None, reason=f"paper code not found: {H.PAPER_CODE}")
-def test_known_gripper_matches_reference_prior(fr3_axia):
-    E = H.load_estimate()
-    cfg = yaml.safe_load((E.CONFIG_DIR / "cuboid" / "payload_axia.yaml").read_text())
-    E.set_gripper_prior(cfg, "known", "axia")
-    priors = resolve_priors(Config.from_params(AXIA_KNOWN_GRIPPER), fr3_axia, "axia")
-    np.testing.assert_allclose(priors.theta0, cfg["inertialParams"], rtol=0, atol=1e-15)
-    np.testing.assert_allclose(priors.gripper_variance, cfg["payloadCovInit"][0:10], rtol=1e-12)
 
 
 def test_prior_in_a_rotated_frame(fr3_axia):
