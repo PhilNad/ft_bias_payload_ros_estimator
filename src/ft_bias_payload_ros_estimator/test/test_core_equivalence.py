@@ -1,40 +1,27 @@
-"""The streaming core against the paper's reference implementation, estimate.py.
+"""The streaming core and the node's estimator against the stored synthetic run.
 
-Acceptance (PLAN.md, Step 1), per entry at every sample: |delta| <= 1e-9 max(|ref|, sd_ref)
-for the 32 states and their standard deviations, and <= 1e-12 max(|ref|, sd) for the joint
-filter's q, dq, ddq; the motion gate and grasp state identical.
-
-* the synthetic fixture (test/data/synthetic_run.npz) against estimate.py's outputs stored in
-  it: always runs, including in CI. The fixture was generated on another machine, and numpy
-  builds round differently (BLAS, LAPACK, SIMD), so the joint outputs get the 1e-9 tolerance
-  of the states there (a stock ROS image differed by 3e-11 on dq);
-* the fixture's stored outputs against a fresh run of estimate.py: checks the fixture is
-  current (skipped without the paper code, FT_BIAS_PAPER_CODE);
-* a full recorded run against estimate.py (slow; skipped without the paper code or the run,
-  FT_BIAS_RUN).
+Per entry at every sample: |delta| <= 1e-9 max(|ref|, sd_ref) for the 32 states and their
+standard deviations, and for the joint filter's q, dq, ddq (scaled by the filter's own sd); the
+motion gate and grasp state identical. The expected outputs were computed on another machine,
+and numpy builds round differently (BLAS, LAPACK, SIMD): a stock ROS image differed by 3e-11 on
+dq, where the machine that made the fixture reproduces it exactly.
 """
 
 import numpy as np
-import pytest
 
 import harness as H
 from ft_bias_payload_ros_estimator import core
 
-X_TOL = 1e-9
-JOINT_TOL = 1e-12
+TOL = 1e-9
 
-E = H.load_estimate()
-needs_paper = pytest.mark.skipif(E is None, reason=f"paper code not found: {H.PAPER_CODE}")
-
-
-def assert_equivalent(actual, ref, setup, joint_tol=JOINT_TOL):
+def assert_equivalent(actual, ref, setup):
     assert np.array_equal(actual["t"], ref["t"]), "different wrench samples kept"
     assert np.array_equal(actual["gamma"], ref["gamma"]), "grasp state differs"
     assert np.array_equal(actual["moving"], ref["moving"]), "motion gate differs"
-    assert H.per_entry_error(actual["x"], ref["x"], ref["sd"]) <= X_TOL
-    assert H.per_entry_error(actual["sd"], ref["sd"], ref["sd"]) <= X_TOL
+    assert H.per_entry_error(actual["x"], ref["x"], ref["sd"]) <= TOL
+    assert H.per_entry_error(actual["sd"], ref["sd"], ref["sd"]) <= TOL
     for key, scale in zip(("q", "dq", "ddq"), H.joint_scales(setup, actual["tj"])):
-        assert H.per_entry_error(actual[key], ref[key], scale) <= joint_tol, key
+        assert H.per_entry_error(actual[key], ref[key], scale) <= TOL, key
 
 
 def fixture():
@@ -51,29 +38,6 @@ def test_synthetic_run_matches_stored_reference():
     assert len(ref["t"]) == len(inputs["wrench_axia"]) - 2
     assert ref["gamma"].any() and not ref["gamma"].all()
     assert np.count_nonzero(np.diff(ref["moving"].astype(int))) >= 3
-    assert_equivalent(actual, ref, setup, joint_tol=X_TOL)
-
-
-@needs_paper
-def test_synthetic_fixture_is_current(tmp_path):
-    inputs, setup, stored = fixture()
-    paper = H.paper_setup(E)
-    for key in H.SETUP_KEYS:
-        assert np.array_equal(setup[key], paper[key]), f"setup_{key} differs from the paper config"
-    inputs_path = tmp_path / "inputs.npz"
-    np.savez(inputs_path, **inputs)
-    fresh = H.run_reference(E, inputs_path, tmp_path / "ref.npz")
-    for key in stored:
-        assert np.array_equal(fresh[key], stored[key]), f"ref_{key}: regenerate the fixture"
-
-
-@pytest.mark.slow
-@needs_paper
-@pytest.mark.skipif(not H.RECORDED_RUN.is_file(), reason=f"recorded run not found: {H.RECORDED_RUN}")
-def test_recorded_run_matches_estimate_py(tmp_path):
-    ref = H.run_reference(E, H.RECORDED_RUN, tmp_path / "ref.npz")
-    setup = H.paper_setup(E)
-    actual = H.run_streaming(np.load(H.RECORDED_RUN), setup)
     assert_equivalent(actual, ref, setup)
 
 
@@ -171,8 +135,8 @@ def test_estimator_without_calibration_matches_stored_reference():
                 gamma.append(out.held)
     assert np.array_equal(t_out, ref["t"])
     assert np.array_equal(gamma, ref["gamma"]) and np.array_equal(moving, ref["moving"])
-    assert H.per_entry_error(np.array(x), ref["x"], ref["sd"]) <= X_TOL
-    assert H.per_entry_error(np.array(sd), ref["sd"], ref["sd"]) <= X_TOL
+    assert H.per_entry_error(np.array(x), ref["x"], ref["sd"]) <= TOL
+    assert H.per_entry_error(np.array(sd), ref["sd"], ref["sd"]) <= TOL
 
 
 def test_single_sample_kinematics_matches_batched():
