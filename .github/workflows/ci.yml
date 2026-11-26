@@ -1,4 +1,5 @@
-# Build and test on a stock ROS 2 install: the official image, dependencies from rosdep only.
+# Build and test on a stock ROS 2 install of every supported distribution: the official images,
+# dependencies from rosdep only.
 name: CI
 
 on:
@@ -7,8 +8,12 @@ on:
 
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy, kilted, lyrical, rolling]
     runs-on: ubuntu-latest
-    container: ros:lyrical
+    container: ros:${{ matrix.distro }}
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
@@ -19,7 +24,7 @@ jobs:
       - name: Build and test
         shell: bash
         run: |
-          source /opt/ros/lyrical/setup.bash
+          source /opt/ros/${{ matrix.distro }}/setup.bash
           colcon build
           colcon test --event-handlers console_direct+
           colcon test-result --verbose

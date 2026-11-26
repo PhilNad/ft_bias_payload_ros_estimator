@@ -180,7 +180,13 @@ class TestEstimatorNode(unittest.TestCase):
         # Recalibration.
         client = node.create_client(Trigger, NODE + "/recalibrate")
         self.assertTrue(client.wait_for_service(timeout_sec=5))
-        result = client.call(Trigger.Request(), timeout_sec=5)
+        # call_async and a deadline, not call(timeout_sec=...), which Humble lacks.
+        future = client.call_async(Trigger.Request())
+        deadline = time.monotonic() + 5
+        while not future.done() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(future.done())
+        result = future.result()
         self.assertTrue(result.success)
         self.assertEqual(result.message, "CALIBRATING")
 
