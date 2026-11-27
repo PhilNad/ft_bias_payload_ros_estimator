@@ -102,7 +102,8 @@ class TestEstimatorNode(unittest.TestCase):
         out = {name: self.subscribe(t, name) for name, t in [
             ("wrench_unbiased", WrenchStamped), ("wrench_external", WrenchStamped),
             ("gripper_inertia", InertiaStamped), ("object_inertia", InertiaStamped),
-            ("gripper_params", Float64MultiArray), ("object_params", Float64MultiArray)]}
+            ("gripper_params", Float64MultiArray), ("object_params", Float64MultiArray),
+            ("bias", Float64MultiArray)]}
 
         proc_output.assertWaitFor("WAITING for the robot description", timeout=30)
         deadline = time.monotonic() + 10
@@ -176,6 +177,18 @@ class TestEstimatorNode(unittest.TestCase):
                                   w.torque.x, w.torque.y, w.torque.z])
         np.testing.assert_allclose(bias[:3], run.bias[i, :3], atol=0.3)
         np.testing.assert_allclose(bias[3:], run.bias[i, 3:], atol=0.03)
+
+        # Bias array: 13x12, the bias and drift rate then their covariance. The measured wrench
+        # minus the bias is the unbiased wrench (the array has no stamp to pair them exactly:
+        # the tolerance allows a few samples between the two last messages).
+        self.assertGreater(len(out["bias"]), 0.8 * len(unbiased))
+        published = out["bias"][-1]
+        self.assertEqual([(d.size, d.stride) for d in published.layout.dim],
+                         [(13, 156), (12, 12)])
+        published = np.array(published.data).reshape(13, 12)
+        np.testing.assert_allclose(published[0, :6], -bias, atol=1e-2)
+        np.testing.assert_allclose(published[1:], published[1:].T)
+        self.assertTrue(np.all(np.diag(published[1:]) > 0))
 
         # Recalibration.
         client = node.create_client(Trigger, NODE + "/recalibrate")

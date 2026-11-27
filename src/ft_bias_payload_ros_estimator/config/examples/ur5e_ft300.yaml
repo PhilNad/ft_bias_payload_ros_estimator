@@ -1,7 +1,8 @@
 # Universal Robots UR5e with a Robotiq FT 300-S on its tool flange; the gripper is unknown.
 #
-# Add the sensor link to the UR description with a fixed joint (README, "The sensor link"), e.g.
-# `ft300`, 37 mm along the z axis of `tool0` (check against your adapter plate):
+# Add the sensor link to the UR description with a fixed joint (docs/README.md, "F/T sensor
+# reference frame"), e.g. `ft300`, 37 mm along the z axis of `tool0` (check against your adapter
+# plate):
 #
 #   <link name="ft300"/>
 #   <joint name="tool0_to_ft300" type="fixed">

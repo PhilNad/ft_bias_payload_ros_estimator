@@ -28,6 +28,9 @@ class Output:
     gripper_cov: np.ndarray     # (10, 10)
     object: np.ndarray          # (10,) theta of the object (meaningful while held)
     object_cov: np.ndarray      # (10, 10)
+    bias: np.ndarray            # (6,) measured wrench minus the unbiased one
+    drift: np.ndarray           # (6,) rate of change of the bias, per second
+    bias_drift_cov: np.ndarray  # (12, 12) covariance of [bias, drift]
     moving: bool                # the filter was corrected with this sample
 
 
@@ -142,6 +145,8 @@ class Estimator:
             held=self.held,
             gripper=kf.theta_gripper, gripper_cov=kf.theta_gripper_cov,
             object=kf.theta_object, object_cov=kf.theta_object_cov,
+            bias=self.sign * kf.bias, drift=self.sign * kf.drift,
+            bias_drift_cov=kf.bias_drift_cov,
             moving=moving)
 
     # Internals -------------------------------------------------------------------------------

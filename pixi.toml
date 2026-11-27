@@ -17,6 +17,7 @@ colcon-core = ">=0.21"
 numpy = "*"
 pyyaml = "*"
 pytest = "*"
+ros-lyrical-rmw-cyclonedds-cpp = ">=4.1.5,<5"
 
 [tasks.build]
 cmd = "colcon build --symlink-install"

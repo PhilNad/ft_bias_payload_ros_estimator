@@ -1,6 +1,6 @@
 """ROS 2 node: force-torque sensor bias and payload estimation.
 
-Waits for the robot description, joint states and wrenches, calibrates while the robot is still, then publishes the unbiased and external wrenches and the gripper and object inertial parameters for every wrench sample. All callbacks run in one thread; see `estimator.Estimator` for the phases.
+Waits for the robot description, joint states and wrenches, calibrates while the robot is still, then publishes the unbiased and external wrenches, the bias and the gripper and object inertial parameters for every wrench sample. All callbacks run in one thread; see `estimator.Estimator` for the phases.
 """
 
 import sys
@@ -22,6 +22,8 @@ from .estimator import Estimator
 from .urdf_chain import RobotModel, UrdfChainError
 
 NODE_NAME = "ft_bias_payload_estimator"
+PARAMS_COLUMNS = "m mcx mcy mcz Ixx Ixy Ixz Iyy Iyz Izz"
+BIAS_COLUMNS = "fx fy fz tx ty tz dfx dfy dfz dtx dty dtz"
 
 
 class FatalError(RuntimeError):
@@ -53,6 +55,7 @@ class EstimatorNode(Node):
         self.create_subscription(Bool, topics["grasped"], self._on_grasp, 10)
         self.pub_unbiased = self.create_publisher(WrenchStamped, topics["wrench_unbiased"], 10)
         self.pub_external = self.create_publisher(WrenchStamped, topics["wrench_external"], 10)
+        self.pub_bias = self.create_publisher(Float64MultiArray, topics["bias"], 10)
         self.pub_gripper_inertia = self.create_publisher(
             InertiaStamped, topics["gripper_inertia"], 10)
         self.pub_object_inertia = self.create_publisher(
@@ -185,6 +188,8 @@ class EstimatorNode(Node):
 
         self.pub_unbiased.publish(wrench(out.unbiased))
         self.pub_external.publish(wrench(out.external))
+        self.pub_bias.publish(
+            _estimate(np.r_[out.bias, out.drift], out.bias_drift_cov, BIAS_COLUMNS))
         self.pub_gripper_params.publish(_params(out.gripper, out.gripper_cov))
         inertia = _inertia(stamp, self.sensor_frame, out.gripper)
         if inertia is not None:
@@ -200,16 +205,21 @@ def _seconds(stamp):
     return stamp.sec + stamp.nanosec * 1e-9
 
 
-def _params(theta, cov):
-    """theta and its covariance as an 11x10 Float64MultiArray (row 0: theta)."""
+def _estimate(values, cov, columns):
+    """n values and their covariance as an (n+1) x n Float64MultiArray (row 0: the values)."""
+    n = len(values)
     msg = Float64MultiArray()
     msg.layout.dim = [
-        MultiArrayDimension(label="rows: estimate, covariance", size=11, stride=110),
-        MultiArrayDimension(label="cols: m mcx mcy mcz Ixx Ixy Ixz Iyy Iyz Izz", size=10,
-                            stride=10),
+        MultiArrayDimension(label="rows: estimate, covariance", size=n + 1, stride=(n + 1) * n),
+        MultiArrayDimension(label="cols: " + columns, size=n, stride=n),
     ]
-    msg.data = np.vstack([theta, cov]).ravel().tolist()
+    msg.data = np.vstack([values, cov]).ravel().tolist()
     return msg
+
+
+def _params(theta, cov):
+    """theta and its covariance as an 11x10 Float64MultiArray (row 0: theta)."""
+    return _estimate(theta, cov, PARAMS_COLUMNS)
 
 
 def _inertia(stamp, frame, theta):

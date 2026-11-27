@@ -341,6 +341,11 @@ class BiasPayloadKF:
     def drift(self):
         return self.x[26:32].copy()
 
+    @property
+    def bias_drift_cov(self):
+        """Covariance of [bias, drift rate]."""
+        return self.P[20:32, 20:32].copy()
+
     def unbiased_wrench(self, w):
         """The unbiased wrench, w_u = w - b."""
         return w - self.x[20:26]

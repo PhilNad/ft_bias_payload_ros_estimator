@@ -186,6 +186,11 @@ def test_outputs_and_object_only_when_expected(model):
     np.testing.assert_allclose(bias[:3], run.bias[i, :3], atol=0.2)
     np.testing.assert_allclose(bias[3:], run.bias[i, 3:], atol=0.02)
     assert np.abs(last.external[:3]).max() < 0.5
+    # The bias output is the measured wrench minus the unbiased one, with its covariance.
+    np.testing.assert_allclose(last.bias, run.wrench[i] - last.unbiased, atol=1e-12)
+    np.testing.assert_array_equal(last.bias, estimator.sign * estimator.kf.bias)
+    np.testing.assert_array_equal(last.drift, estimator.sign * estimator.kf.drift)
+    np.testing.assert_array_equal(last.bias_drift_cov, estimator.kf.P[20:32, 20:32])
 
 
 def test_recalibrate_starts_over(model):

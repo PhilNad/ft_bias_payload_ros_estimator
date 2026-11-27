@@ -17,6 +17,7 @@
       grasped: /gripper/grasped                # std_msgs/Bool; a rising edge = a new object
       wrench_unbiased: ~/wrench_unbiased       # outputs
       wrench_external: ~/wrench_external
+      bias: ~/bias
       gripper_inertia: ~/gripper_inertia
       object_inertia: ~/object_inertia
       gripper_params: ~/gripper_params

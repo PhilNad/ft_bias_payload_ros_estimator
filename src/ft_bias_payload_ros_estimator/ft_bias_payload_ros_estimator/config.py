@@ -47,6 +47,7 @@ DEFAULTS = {
         "grasped": "/gripper/grasped",
         "wrench_unbiased": "~/wrench_unbiased",
         "wrench_external": "~/wrench_external",
+        "bias": "~/bias",
         "gripper_inertia": "~/gripper_inertia",
         "object_inertia": "~/object_inertia",
         "gripper_params": "~/gripper_params",
