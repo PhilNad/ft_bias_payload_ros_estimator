@@ -26,6 +26,8 @@ See also [Reproducing the paper's results](experiments/experiments.md).
   never from arrival times. Drivers must stamp each sample with its acquisition time (regular, increasing). Samples whose stamp is not after the previous one are dropped with a warning. The joint and wrench stamps are not paired: each wrench uses the latest joint estimate received.
 - **Wrench sign**: drivers differ in which wrench they report. With the robot at rest and a load on the sensor, the measured force should point **along gravity** (the load pushes on the sensor); that is the default, `inverted_wrench: false`. If it points against gravity, set `inverted_wrench: true`. To check, zero the sensor without load, then attach a known mass and see which way the force changes. The output wrenches use the same convention as the input.
 
+**Note**: This package does not include excitation trajectories for the robot to track. Trajectory planning and execution is left for the user to provide.
+
 ### F/T sensor reference frame
 
 The sensor frame (`sensor_frame`, or the `header.frame_id` of the wrench messages if empty) must be a link of the URDF, connected to the arm. If your description has none, add it with a fixed joint, for example in your xacro:
