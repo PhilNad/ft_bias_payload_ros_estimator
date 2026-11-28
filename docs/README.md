@@ -7,6 +7,8 @@
 - [Tuning](#tuning) - how to adapt the drift and noise settings to your arm or sensor.
 - [Replaying a bag](#replaying-a-bag) - running the node on recorded data.
 
+See also [Reproducing the paper's results](experiments/experiments.md).
+
 ## Inputs
 
 | Topic (parameter)          | Type                         | Notes                                                    |

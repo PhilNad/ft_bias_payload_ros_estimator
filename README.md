@@ -7,8 +7,14 @@ A ROS 2 node that continuously estimates the bias of a wrist force-torque sensor
 - the **bias** and its drift rate, with their covariance;
 - the gripper and object **mass, centre of mass and inertia**, with their covariance.
 
-Inputs, outputs, parameters, tuning and bag replay are detailed in the
+![A Franka FR3 picks up, rocks and carries a wooden L block while the gripper and block parameters are estimated; 2x speed](docs/media/l_block_estimates_2x.gif)
+
+
+Inputs, outputs and parameters of the node are detailed in the
 [reference documentation](docs/README.md).
+
+To reproduce the results of the accompanying paper, see
+[Reproducing the paper's results](docs/experiments/experiments.md).
 
 ## Install
 

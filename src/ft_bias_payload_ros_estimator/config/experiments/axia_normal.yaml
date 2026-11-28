@@ -1,0 +1,15 @@
+# Table I, ATI Axia80-M8, "Normal" (unknown gripper). Also used for "No D-hat", where
+# reproduce.py replaces the joint filter.
+#
+# Only the settings of the paper's replays that differ from the package defaults. The replays
+# have no calibration phase: the filter starts from the priors at the first sample.
+/**:
+  ros__parameters:
+    sensor_frame: axia
+    topics:
+      wrench: /axia/wrench
+    calibration:
+      duration: 0.0
+    joint_filter:                        # joint noise measured on this FR3, per joint
+      position_sd: [5.03e-6, 1.19e-5, 4.8e-6, 1.23e-5, 2.58e-5, 2.47e-5, 4.19e-5]
+      velocity_sd: [9.98e-4, 1.68e-3, 1.02e-3, 1.72e-3, 3.12e-3, 2.71e-3, 3.8e-3]

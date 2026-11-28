@@ -1,0 +1,24 @@
+# Table I, Robotiq FT 300-S, "Normal". The drift settings stay at the defaults (the
+# Axia's), as in the paper.
+#
+# Only the settings of the paper's replays that differ from the package defaults. The replays
+# have no calibration phase: the filter starts from the priors at the first sample.
+/**:
+  ros__parameters:
+    sensor_frame: ft300
+    topics:
+      wrench: /ft300/wrench
+    calibration:
+      duration: 0.0
+    joint_filter:                        # joint noise measured on this FR3, per joint
+      position_sd: [5.03e-6, 1.19e-5, 4.8e-6, 1.23e-5, 2.58e-5, 2.47e-5, 4.19e-5]
+      velocity_sd: [9.98e-4, 1.68e-3, 1.02e-3, 1.72e-3, 3.12e-3, 2.71e-3, 3.8e-3]
+    sensor:
+      noise_variance: [0.1163, 0.257, 1.063, 5.38e-4, 8.07e-4, 1.318e-3]
+    data_error_variance: [               # characterised with this sensor on the FR3
+      0.004792976, 0.004958687, 0.006617265, 4.033406e-05, 0.7039873, 0.2130124,
+      0.006617265, 0.004958687, 0.7039496, 3.739732e-05, 0.2117198, 0.006617265,
+      0.004792976, 0.2128218, 0.2117821, 4.326632e-05, 0.004958687, 0.004792976,
+      0.2117429, 7.273775e-06, 1.003614e-05, 0.2130124, 0.2117198, 3.817105e-05,
+      0.7039873, 2.948277e-05, 0.2117821, 8.045832e-06, 0.2129098, 1.003614e-05,
+      3.131712e-05, 0.7039496, 0.2128218, 8.045832e-06, 7.273775e-06, 0.7039584]

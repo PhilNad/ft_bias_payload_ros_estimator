@@ -31,3 +31,7 @@ description = "Run the package tests through colcon"
 [tasks.pytest]
 cmd = "python -m pytest src/ft_bias_payload_ros_estimator/test"
 description = "Run the package tests directly with pytest (no build needed); add -m 'not slow' to skip the recorded-run tests"
+
+[tasks.reproduce-paper]
+cmd = "python src/ft_bias_payload_ros_estimator/ft_bias_payload_ros_estimator/reproduce.py"
+description = "Reproduce Table I of the paper from the rosbags in data/bags (see docs/experiments/experiments.md)"

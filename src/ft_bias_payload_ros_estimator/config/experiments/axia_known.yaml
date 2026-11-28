@@ -1,0 +1,19 @@
+# Table I, ATI Axia80-M8, "Known theta_0": the gripper prior is the reference gripper.
+#
+# Only the settings of the paper's replays that differ from the package defaults. The replays
+# have no calibration phase: the filter starts from the priors at the first sample.
+/**:
+  ros__parameters:
+    sensor_frame: axia
+    topics:
+      wrench: /axia/wrench
+    calibration:
+      duration: 0.0
+    joint_filter:                        # joint noise measured on this FR3, per joint
+      position_sd: [5.03e-6, 1.19e-5, 4.8e-6, 1.23e-5, 2.58e-5, 2.47e-5, 4.19e-5]
+      velocity_sd: [9.98e-4, 1.68e-3, 1.02e-3, 1.72e-3, 3.12e-3, 2.71e-3, 3.8e-3]
+    gripper:                             # the reference gripper: 2F-85 and its coupling
+      frame: fr3_link8                   # the flange
+      mass: 1.3
+      com: [0.0, 0.0, 0.0972]
+      sd: {mass: 0.01, first_moment: 0.001, inertia: 0.005}

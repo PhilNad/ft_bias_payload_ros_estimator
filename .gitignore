@@ -10,3 +10,6 @@
 __pycache__/
 *.egg-info/
 .pytest_cache/
+
+# rosbags of the paper's runs (downloaded, see docs/experiments/experiments.md)
+/data/bags/
