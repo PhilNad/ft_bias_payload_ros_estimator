@@ -1,4 +1,4 @@
-# ft_bias_payload_ros_estimator
+# ROS 2 Force-Torque Sensor Bias and Payload Identification
 
 A ROS 2 node that continuously estimates the bias of a wrist force-torque sensor, and its drift, together with the inertial parameters of the gripper and of grasped objects. It works on any serial robot whose URDF is published on `/robot_description`, and publishes:
 
